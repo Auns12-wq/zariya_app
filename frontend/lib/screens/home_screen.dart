@@ -116,7 +116,8 @@ class _HomeScreenState extends State<HomeScreen> {
           }
           final charities = snapshot.data!;
           if (charities.isEmpty) {
-            return const Center(child: Text('No NGOs found.'));
+            // ✅ Updated message as requested
+            return const Center(child: Text('No NGOs available. Please try again later.'));
           }
           return ListView.builder(
             itemCount: charities.length,

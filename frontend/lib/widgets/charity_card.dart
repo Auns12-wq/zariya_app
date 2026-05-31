@@ -9,11 +9,11 @@ class CharityCard extends StatelessWidget {
   final VoidCallback onDonateTap;
 
   const CharityCard({
-    Key? key,
+    super.key,
     required this.charity,
     required this.onTap,
     required this.onDonateTap,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +55,7 @@ class CharityCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            Icon(Icons.location_on, size: 14, color: Colors.grey),
+                            const Icon(Icons.location_on, size: 14, color: Colors.grey),
                             const SizedBox(width: 4),
                             Text(charity.location ?? 'Location not specified',
                                 style: const TextStyle(fontSize: 12, color: Colors.grey)),

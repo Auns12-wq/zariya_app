@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_stripe/flutter_stripe.dart';        // ✅ added for Stripe
 import 'package:provider/provider.dart';
 import 'providers/donation_provider.dart';
 import 'screens/splash_screen.dart';
@@ -7,19 +8,24 @@ import 'screens/category_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/profile_screen.dart';
-import 'screens/login_screen.dart';               // ✅ added
-import 'screens/admin/admin_dashboard.dart';      // ✅ added
+import 'screens/login_screen.dart';
+import 'screens/admin/admin_dashboard.dart';
 import 'utils/theme.dart';
 
-void main() => runApp(
-      ChangeNotifierProvider(
-        create: (_) => DonationProvider(),
-        child: const ZariyaApp(),
-      ),
-    );
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();              // ✅ required for Stripe
+  // Replace with your actual Stripe publishable key (test mode)
+  Stripe.publishableKey = 'pk_test_51TczXiH83UTQphjbIlpbxz52r1iKmFCTJuLUyOOvA5HV3Ko3HPWN8MHz5VuGEQAnpgvXJ1CH7AO3wRriOZEIsZKl001zGnJ7Cj'; // ✅ add your key here
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => DonationProvider(),
+      child: const ZariyaApp(),
+    ),
+  );
+}
 
 class ZariyaApp extends StatelessWidget {
-  const ZariyaApp({super.key});   // ✅ use super.key
+  const ZariyaApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +41,6 @@ class ZariyaApp extends StatelessWidget {
         '/login': (context) => const LoginScreen(),
       },
       onGenerateRoute: (settings) {
-        // Fallback – should not be needed because routes are defined
         return PageRouteBuilder(
           settings: settings,
           pageBuilder: (_, __, ___) => const MainNavigator(),

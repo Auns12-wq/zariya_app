@@ -7,6 +7,9 @@ const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 
+// ========== ADDED: Import pk-pay ==========
+const { configure, createPayment } = require('pk-pay');
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -50,6 +53,30 @@ const promisePool = pool.promise();
         console.error('❌ MySQL connection failed:', err.message);
     }
 })();
+
+// ========== ADDED: Configure pk-pay ==========
+configure({
+  environment: 'sandbox', // Change to 'production' when live
+  maxRetries: 3,
+  // Stripe configuration (easiest for testing)
+  stripe: {
+    secretKey: process.env.STRIPE_SECRET_KEY, // Add to your .env
+  },
+  // Optional: JazzCash & EasyPaisa (uncomment if you have test credentials)
+  // jazzcash: {
+  //   merchantId: process.env.JAZZCASH_MERCHANT_ID,
+  //   password: process.env.JAZZCASH_PASSWORD,
+  //   integritySalt: process.env.JAZZCASH_INTEGRITY_SALT,
+  // },
+  // easypaisa: {
+  //   method: 'rest',
+  //   storeId: process.env.EASYPAISA_STORE_ID,
+  //   privateKey: process.env.EASYPAISA_PRIVATE_KEY,
+  //   username: process.env.EASYPAISA_USERNAME,
+  //   password: process.env.EASYPAISA_PASSWORD,
+  // },
+});
+console.log('✅ pk-pay configured');
 
 // ---------- Helper: updateRecommendations ----------
 async function updateRecommendations(userId) {
@@ -120,16 +147,52 @@ app.get('/api/ngos/general', async (req, res) => {
     }
 });
 
+// ✅ IMPROVED: /api/recommendations endpoint
 app.get('/api/recommendations/:userId', async (req, res) => {
     const userId = parseInt(req.params.userId);
     try {
-        const [recs] = await promisePool.query(
+        // Check if user has any donation history
+        const [historyCount] = await promisePool.query(
+            `SELECT COUNT(*) as count FROM donations WHERE user_id = ?`, [userId]
+        );
+        
+        // If no donation history → return random NGOs (fresh each request)
+        if (historyCount[0].count === 0) {
+            const [randomNGOs] = await promisePool.query(
+                `SELECT *, 0 as score, 'Discover' as reason FROM charities ORDER BY RAND() LIMIT 10`
+            );
+            return res.json(randomNGOs);
+        }
+        
+        // For users with history, use stored recommendations
+        let [recs] = await promisePool.query(
             `SELECT c.*, r.score, r.reason
              FROM recommendations r
              JOIN charities c ON r.charity_id = c.charity_id
              WHERE r.user_id = ?
              ORDER BY r.score DESC`, [userId]
         );
+        
+        // If no recommendations in DB (should not happen, but fallback)
+        if (recs.length === 0) {
+            await updateRecommendations(userId);
+            [recs] = await promisePool.query(
+                `SELECT c.*, r.score, r.reason
+                 FROM recommendations r
+                 JOIN charities c ON r.charity_id = c.charity_id
+                 WHERE r.user_id = ?
+                 ORDER BY r.score DESC`, [userId]
+            );
+        }
+        
+        // Final fallback: if still empty, return any 10 NGOs
+        if (recs.length === 0) {
+            const [fallback] = await promisePool.query(
+                `SELECT *, 0 as score, 'Featured NGO' as reason FROM charities ORDER BY RAND() LIMIT 10`
+            );
+            return res.json(fallback);
+        }
+        
         res.json(recs);
     } catch (err) {
         console.error('Error in /api/recommendations:', err);
@@ -195,7 +258,6 @@ app.post('/api/register', async (req, res) => {
     }
 });
 
-// ✅ LOGIN ROUTE WITH ROLE IN RESPONSE
 app.post('/api/login', async (req, res) => {
     const { email, password } = req.body;
     try {
@@ -205,7 +267,6 @@ app.post('/api/login', async (req, res) => {
         const valid = await bcrypt.compare(password, user.password_hash);
         if (!valid) return res.status(401).json({ error: 'Invalid credentials' });
         delete user.password_hash;
-        // Ensure role is always present (default to 'user')
         user.role = user.role || 'user';
         res.json({ success: true, user, token: user.user_id.toString() });
     } catch (err) {
@@ -214,13 +275,14 @@ app.post('/api/login', async (req, res) => {
     }
 });
 
+// ========== UPDATED: /api/donate endpoint with payment_method ==========
 app.post('/api/donate', async (req, res) => {
-    const { user_id, charity_id, amount, is_anonymous } = req.body;
+    const { user_id, charity_id, amount, is_anonymous, payment_method } = req.body;
     if (!user_id) return res.status(401).json({ error: 'Authentication required' });
     try {
         await promisePool.query(
-            `INSERT INTO donations (user_id, charity_id, amount, is_anonymous) VALUES (?, ?, ?, ?)`,
-            [user_id, charity_id, amount, is_anonymous || false]
+            `INSERT INTO donations (user_id, charity_id, amount, is_anonymous, payment_method) VALUES (?, ?, ?, ?, ?)`,
+            [user_id, charity_id, amount, is_anonymous || false, payment_method || 'stripe']
         );
         await promisePool.query(`UPDATE charities SET total_raised = total_raised + ? WHERE charity_id = ?`, [amount, charity_id]);
         await promisePool.query(`UPDATE users SET total_donated = total_donated + ? WHERE user_id = ?`, [amount, user_id]);
@@ -273,6 +335,97 @@ app.get('/api/profile/:userId', async (req, res) => {
     } catch (err) {
         console.error('Error in /api/profile:', err);
         res.status(500).json({ error: err.message });
+    }
+});
+
+// ========== Payment Endpoint (pk-pay) ==========
+app.post('/api/create-payment-intent', async (req, res) => {
+    // 🔑 ADDED LOGS
+    console.log('🔑 Received request to create payment intent.');
+    console.log('💳 Stripe Secret Key exists?', !!process.env.STRIPE_SECRET_KEY);
+    
+    const { amount, provider, userId, charityId, isAnonymous } = req.body;
+
+    if (!amount || amount <= 0) {
+        return res.status(400).json({ error: 'Invalid amount' });
+    }
+    const allowedProviders = ['stripe', 'jazzcash', 'easypaisa'];
+    if (!provider || !allowedProviders.includes(provider)) {
+        return res.status(400).json({ error: 'Invalid payment provider' });
+    }
+
+    try {
+        console.log(`🚀 Attempting to create payment for amount ${amount} with provider ${provider}...`);
+        const payment = await createPayment({
+            provider: provider,
+            amount: Math.round(amount * 100), // Convert to paisa/cents
+            currency: provider === 'stripe' ? 'usd' : 'pkr',
+            description: `Donation to charity ${charityId} from user ${userId}`,
+            returnUrl: 'zariyaapp://payment-callback',
+            metadata: {
+                userId: userId,
+                charityId: charityId,
+                isAnonymous: isAnonymous || false,
+            },
+        });
+        console.log('✅ Payment created successfully! Response:', JSON.stringify(payment, null, 2));
+        
+        // ✨ Robust extraction of clientSecret (handles different property names)
+        let clientSecret = null;
+        if (provider === 'stripe') {
+            clientSecret = payment.clientSecret || payment.client_secret || 
+                          (payment.intent && payment.intent.client_secret) ||
+                          (payment.paymentIntent && payment.paymentIntent.client_secret);
+        } else {
+            // For JazzCash/EasyPaisa, we return a redirect URL instead
+            clientSecret = null; // not needed for redirect-based providers
+        }
+        
+        res.json({
+            success: true,
+            paymentUrl: payment.redirectUrl || null,
+            clientSecret: clientSecret,
+            paymentId: payment.id,
+        });
+    } catch (error) {
+        console.error('❌ Payment creation FAILED:', error.message);
+        console.error('📚 Full error details:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// ========== Webhook endpoint ==========
+app.post('/api/payment-webhook', async (req, res) => {
+    try {
+        const event = req.body;
+        console.log('Webhook received:', event);
+
+        if (event.status === 'success' || event.type === 'payment_intent.succeeded') {
+            const metadata = event.metadata || {};
+            const amount = (event.amount || 0) / 100;
+            const { userId, charityId, isAnonymous } = metadata;
+
+            if (userId && charityId) {
+                await promisePool.query(
+                    `INSERT INTO donations (user_id, charity_id, amount, is_anonymous, payment_intent_id, status, payment_method)
+                     VALUES (?, ?, ?, ?, ?, 'completed', 'stripe')`,
+                    [userId, charityId, amount, isAnonymous === 'true', event.id]
+                );
+                await promisePool.query(
+                    `UPDATE charities SET total_raised = total_raised + ? WHERE charity_id = ?`,
+                    [amount, charityId]
+                );
+                await promisePool.query(
+                    `UPDATE users SET total_donated = total_donated + ? WHERE user_id = ?`,
+                    [amount, userId]
+                );
+                console.log(`✅ Donation recorded via webhook: user ${userId}, charity ${charityId}, amount ${amount}`);
+            }
+        }
+        res.json({ received: true });
+    } catch (error) {
+        console.error('Webhook error:', error);
+        res.status(500).json({ error: error.message });
     }
 });
 

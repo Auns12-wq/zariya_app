@@ -119,13 +119,15 @@ class ApiService {
   }
 
   // ---------- Donations ----------
+  // ✅ UPDATED: added paymentMethod parameter (default 'stripe')
   Future<bool> donate(int userId, int charityId, double amount,
-      {bool isAnonymous = false}) async {
+      {bool isAnonymous = false, String paymentMethod = 'stripe'}) async {
     final data = await _request('/donate', method: 'POST', body: {
       'user_id': userId,
       'charity_id': charityId,
       'amount': amount,
       'is_anonymous': isAnonymous,
+      'payment_method': paymentMethod,
     });
     return data['success'] == true;
   }
@@ -176,7 +178,6 @@ class ApiService {
 
   Future<double> getMonthlyTotal() async {
     final data = await _request('/admin/monthly-total', method: 'GET');
-    // data['total'] is now already a double from the reviver
     return data['total'] ?? 0.0;
   }
 }

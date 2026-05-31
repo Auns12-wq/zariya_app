@@ -84,7 +84,7 @@ class _NGOManagementScreenState extends State<NGOManagementScreen> {
                 };
                 bool success;
                 if (isEditing) {
-                  success = await _api.updateNGO(ngo!['charity_id'], data);
+                  success = await _api.updateNGO(ngo['charity_id'], data);
                 } else {
                   success = await _api.createNGO(data);
                 }
@@ -111,7 +111,7 @@ class _NGOManagementScreenState extends State<NGOManagementScreen> {
         content: Text('Are you sure you want to delete "$name"?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete'), style: ElevatedButton.styleFrom(backgroundColor: Colors.red)),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), style: ElevatedButton.styleFrom(backgroundColor: Colors.red), child: const Text('Delete')),
         ],
       ),
     );
@@ -157,8 +157,8 @@ class _NGOManagementScreenState extends State<NGOManagementScreen> {
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _addOrEditNGO(),
-        child: const Icon(Icons.add),
         backgroundColor: AppTheme.primaryGreen,
+        child: const Icon(Icons.add),
       ),
     );
   }

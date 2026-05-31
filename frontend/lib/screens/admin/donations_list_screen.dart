@@ -77,17 +77,21 @@ class _DonationsListScreenState extends State<DonationsListScreen> {
             scrollDirection: Axis.horizontal,
             child: DataTable(
               columnSpacing: 16,
+              // ✅ Updated columns: added Payment Method
               columns: const [
                 DataColumn(label: Text('User')),
                 DataColumn(label: Text('NGO')),
                 DataColumn(label: Text('Amount')),
+                DataColumn(label: Text('Payment Method')), // new column
                 DataColumn(label: Text('Date')),
               ],
               rows: _donations.map((d) {
                 return DataRow(cells: [
                   DataCell(Text(d['user_name'] ?? 'Anonymous')),
                   DataCell(Text(d['charity_name'])),
-                  DataCell(Text(format.format(_toDouble(d['amount'])))), // ✅ safe
+                  DataCell(Text(format.format(_toDouble(d['amount'])))),
+                  // ✅ New cell: payment method (default 'stripe')
+                  DataCell(Text(d['payment_method'] ?? 'stripe')),
                   DataCell(Text(DateFormat.yMMMd().add_jm().format(DateTime.parse(d['donation_date'])))),
                 ]);
               }).toList(),

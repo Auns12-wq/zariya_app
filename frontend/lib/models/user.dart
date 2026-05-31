@@ -18,7 +18,7 @@ class User {
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
-    double _toDouble(dynamic value) {
+    double toDouble(dynamic value) {
       if (value == null) return 0.0;
       if (value is double) return value;
       if (value is int) return value.toDouble();
@@ -30,7 +30,7 @@ class User {
       userId: json['user_id'] as int,
       fullName: json['full_name'] as String,
       email: json['email'] as String,
-      totalDonated: _toDouble(json['total_donated']),
+      totalDonated: toDouble(json['total_donated']),
       createdAt: DateTime.parse(json['created_at']),
       interests: json['interests'] != null ? List<String>.from(json['interests']) : [],
       role: json['role'] as String? ?? 'user',  // 👈 parse role, fallback to 'user'

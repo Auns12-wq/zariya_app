@@ -27,6 +27,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (value is String) return double.tryParse(value) ?? 0.0;
     return 0.0;
   }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -34,6 +35,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       _loadHistory();
     });
   }
+
   @override
   void initState() {
     super.initState();
@@ -133,8 +135,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
             child: ListTile(
               leading: Text(d['image_emoji'] ?? '❤️', style: const TextStyle(fontSize: 28)),
               title: Text(d['charity_name']),
+              // ✅ Updated subtitle: includes payment method
               subtitle: Text(
-                '${d['category']} • ${DateFormat.yMMMd().format(DateTime.parse(d['donation_date']))}',
+                '${d['category']} • ${DateFormat.yMMMd().format(DateTime.parse(d['donation_date']))} • Payment: ${d['payment_method'] ?? 'stripe'}',
               ),
               trailing: Text(
                 format.format(_toDouble(d['amount'])),

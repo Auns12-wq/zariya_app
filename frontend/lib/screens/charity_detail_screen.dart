@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/charity.dart';
 import '../services/api_service.dart';
-import '../services/auth_service.dart';
+import '../services/stripe_payment_service.dart';   // ✅ added for real Stripe
 import '../utils/theme.dart';
 import 'login_screen.dart';
-import 'payment_screen.dart';
 
 class CharityDetailScreen extends StatefulWidget {
   final Charity charity;
@@ -27,56 +26,132 @@ class _CharityDetailScreenState extends State<CharityDetailScreen> {
   final ApiService _api = ApiService();
   double _amount = 500;
   bool _isAnonymous = false;
-  bool _isProcessing = false;
+  bool _isProcessingPayment = false;
 
-  Future<void> _donate() async {
+  // ----------------------------------------------
+  // Payment method dialog
+  // ----------------------------------------------
+  void _showPaymentMethodDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Select Payment Method'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.credit_card, color: Colors.blue),
+              title: const Text('Credit/Debit Card (Stripe)'),
+              onTap: () {
+                Navigator.pop(context);
+                _processDonation('stripe');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.phone_android, color: Colors.green),
+              title: const Text('JazzCash'),
+              onTap: () {
+                Navigator.pop(context);
+                _showUnavailableDialog('JazzCash');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.phone_iphone, color: Colors.orange),
+              title: const Text('EasyPaisa'),
+              onTap: () {
+                Navigator.pop(context);
+                _showUnavailableDialog('EasyPaisa');
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showUnavailableDialog(String method) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('$method Not Available'),
+        content: Text('$method payment is currently unavailable. Please use Stripe or try again later.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ----------------------------------------------
+  // Process donation with the chosen payment method (UPDATED with context)
+  // ----------------------------------------------
+  Future<void> _processDonation(String paymentMethod) async {
     if (widget.userId == null) {
       _showLoginDialog();
       return;
     }
 
-    // Open payment screen
-    final paymentSuccess = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (context) => PaymentScreen(
-          amount: _amount,
-          charityName: widget.charity.name,
-        ),
-      ),
-    );
+    setState(() => _isProcessingPayment = true);
+    try {
+      bool success = false;
 
-    if (paymentSuccess == true) {
-      setState(() => _isProcessing = true);
-      try {
-        final success = await _api.donate(
+      if (paymentMethod == 'stripe') {
+        // ✅ Real Stripe payment flow – context passed to service
+        success = await StripePaymentService.processDonation(
+          amount: _amount,
+          userId: widget.userId!,
+          charityId: widget.charity.charityId,
+          isAnonymous: _isAnonymous,
+          context: context,  // 👈 context passed here
+        );
+      } else if (paymentMethod == 'jazzcash' || paymentMethod == 'easypaisa') {
+        _showUnavailableDialog(paymentMethod == 'jazzcash' ? 'JazzCash' : 'EasyPaisa');
+        setState(() => _isProcessingPayment = false);
+        return;
+      } else {
+        // Fallback to direct API call (should not happen with current options)
+        success = await _api.donate(
           widget.userId!,
           widget.charity.charityId,
           _amount,
           isAnonymous: _isAnonymous,
+          paymentMethod: paymentMethod,
         );
-
-        if (success && mounted) {
-          // Call the callback to refresh the parent screen (e.g., HomeScreen)
-          widget.onDonateSuccess();
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Donation recorded! Thank you!')),
-          );
-          Navigator.pop(context); // close this detail screen
-        } else {
-          throw Exception('Donation recording failed');
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: ${e.toString()}'), backgroundColor: Colors.red),
-          );
-        }
-      } finally {
-        if (mounted) setState(() => _isProcessing = false);
       }
+
+      if (success && mounted) {
+        _showSuccessDialog();
+        widget.onDonateSuccess(); // refresh parent screen
+        Navigator.pop(context);   // close detail screen
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Payment failed: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessingPayment = false);
     }
+  }
+
+  void _showSuccessDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Thank You!'),
+        content: Text('Your donation of PKR ${_amount.toStringAsFixed(0)} to ${widget.charity.name} was successful.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showLoginDialog() {
@@ -105,6 +180,9 @@ class _CharityDetailScreenState extends State<CharityDetailScreen> {
     );
   }
 
+  // ----------------------------------------------
+  // Build method
+  // ----------------------------------------------
   @override
   Widget build(BuildContext context) {
     final format = NumberFormat.currency(symbol: 'PKR ', decimalDigits: 0);
@@ -126,7 +204,6 @@ class _CharityDetailScreenState extends State<CharityDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  // ✅ Hero animation wrapper (matching tag from CharityCard)
                   Hero(
                     tag: 'ngo_${widget.charity.charityId}',
                     child: Text(widget.charity.imageEmoji, style: const TextStyle(fontSize: 48)),
@@ -196,19 +273,19 @@ class _CharityDetailScreenState extends State<CharityDetailScreen> {
                 ),
                 const SizedBox(height: 32),
                 ElevatedButton(
-                  onPressed: _isProcessing ? null : _donate,
+                  onPressed: _isProcessingPayment ? null : _showPaymentMethodDialog,
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(double.infinity, 50),
                     backgroundColor: AppTheme.primaryGreen,
                   ),
-                  child: _isProcessing
+                  child: _isProcessingPayment
                       ? const CircularProgressIndicator()
                       : Text('Donate PKR ${_amount.toStringAsFixed(0)}'),
                 ),
               ],
             ),
           ),
-          if (_isProcessing)
+          if (_isProcessingPayment)
             Container(
               color: Colors.black54,
               child: const Center(child: CircularProgressIndicator()),

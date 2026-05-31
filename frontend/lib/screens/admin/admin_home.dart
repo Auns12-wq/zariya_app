@@ -90,10 +90,10 @@ class _AdminHomeState extends State<AdminHome> {
           const SizedBox(height: 24),
           const Text('NGO Collections', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Row(
-              children: const [
+              children: [
                 SizedBox(width: 60),
                 Expanded(child: Text('NGO', style: TextStyle(fontWeight: FontWeight.bold))),
                 SizedBox(width: 100, child: Text('Donations', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold))),
