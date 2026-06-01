@@ -101,7 +101,7 @@ class _NGOManagementScreenState extends State<NGOManagementScreen> {
                 bool success;
                 if (isEditing) {
                   // Remove unnecessary '!', use a null‑aware approach
-                  success = await _api.updateNGO(ngo?['charity_id'], data);
+                  success = await _api.updateNGO(ngo['charity_id'], data);
                 } else {
                   success = await _api.createNGO(data);
                 }

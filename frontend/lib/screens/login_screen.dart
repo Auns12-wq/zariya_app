@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../utils/theme.dart';
-import '../widgets/gradient_scaffold.dart'; // provides FadeInWidget (if needed)
+ // provides FadeInWidget (if needed)
 import 'main_screen.dart';
 import 'register_screen.dart';
 import 'admin/admin_dashboard.dart';
@@ -142,7 +142,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             keyboardType: TextInputType.emailAddress,
                             decoration: InputDecoration(
                               labelText: 'Email',
-                              prefixIcon: Icon(Icons.email_outlined, color: _darkerGreen),
+                              prefixIcon: const Icon(Icons.email_outlined, color: _darkerGreen),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(16),
                                 borderSide: BorderSide.none,
@@ -163,7 +163,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             obscureText: _obscurePassword,
                             decoration: InputDecoration(
                               labelText: 'Password',
-                              prefixIcon: Icon(Icons.lock_outline, color: _darkerGreen),
+                              prefixIcon: const Icon(Icons.lock_outline, color: _darkerGreen),
                               suffixIcon: IconButton(
                                 icon: Icon(
                                   _obscurePassword
@@ -232,7 +232,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                                   );
                                 },
-                                child: Text(
+                                child: const Text(
                                   'Sign Up',
                                   style: TextStyle(
                                     color: _darkerGreen,

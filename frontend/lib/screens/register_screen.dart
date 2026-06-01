@@ -147,7 +147,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             controller: _nameController,
                             decoration: InputDecoration(
                               labelText: 'Full Name',
-                              prefixIcon: Icon(Icons.person_outline, color: _darkerGreen),
+                              prefixIcon: const Icon(Icons.person_outline, color: _darkerGreen),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(16),
                                 borderSide: BorderSide.none,
@@ -168,7 +168,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             keyboardType: TextInputType.emailAddress,
                             decoration: InputDecoration(
                               labelText: 'Email',
-                              prefixIcon: Icon(Icons.email_outlined, color: _darkerGreen),
+                              prefixIcon: const Icon(Icons.email_outlined, color: _darkerGreen),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(16),
                                 borderSide: BorderSide.none,
@@ -190,7 +190,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             obscureText: _obscurePassword,
                             decoration: InputDecoration(
                               labelText: 'Password',
-                              prefixIcon: Icon(Icons.lock_outline, color: _darkerGreen),
+                              prefixIcon: const Icon(Icons.lock_outline, color: _darkerGreen),
                               suffixIcon: IconButton(
                                 icon: Icon(
                                   _obscurePassword
@@ -222,7 +222,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             obscureText: _obscureConfirm,
                             decoration: InputDecoration(
                               labelText: 'Confirm Password',
-                              prefixIcon: Icon(Icons.lock_outline, color: _darkerGreen),
+                              prefixIcon: const Icon(Icons.lock_outline, color: _darkerGreen),
                               suffixIcon: IconButton(
                                 icon: Icon(
                                   _obscureConfirm
@@ -291,7 +291,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     ),
                                   );
                                 },
-                                child: Text(
+                                child: const Text(
                                   'Login',
                                   style: TextStyle(
                                     color: _darkerGreen,

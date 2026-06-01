@@ -40,10 +40,10 @@ class _ConnectivityWrapperState extends State<ConnectivityWrapper> {
   @override
   Widget build(BuildContext context) {
     if (_isChecking) {
-      return Directionality(
+      return const Directionality(
         textDirection: TextDirection.ltr,
         child: Scaffold(
-          body: const Center(child: CircularProgressIndicator()),
+          body: Center(child: CircularProgressIndicator()),
         ),
       );
     }
