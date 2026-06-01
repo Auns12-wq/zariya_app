@@ -4,6 +4,8 @@ import '../services/auth_service.dart';
 import '../utils/theme.dart';
 import 'main_screen.dart';
 import 'login_screen.dart';
+// Import shared widgets (FadeInWidget is available but not used here)
+import '../widgets/gradient_scaffold.dart';
 
 // Darker green for this screen
 const Color _darkerGreen = Color(0xFF259B45);
@@ -35,15 +37,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
+  // ✅ User-friendly error dialog
+  void _showErrorDialog(String title, String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
     if (_passwordController.text != _confirmController.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Passwords do not match'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _showErrorDialog('Password Mismatch', 'The passwords you entered do not match. Please try again.');
       return;
     }
     setState(() => _isLoading = true);
@@ -62,13 +76,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
-        );
+        String errorMessage = e.toString();
+        String errorTitle = 'Registration Failed';
+
+        // ✅ Smart error parsing
+        if (errorMessage.contains('409') || errorMessage.toLowerCase().contains('already registered') || errorMessage.toLowerCase().contains('email already exists')) {
+          errorTitle = 'Email Already Exists';
+          errorMessage = 'This email is already registered. Please use a different email or try logging in.';
+        } else if (errorMessage.contains('Network error') || errorMessage.toLowerCase().contains('timeout')) {
+          errorTitle = 'Network Error';
+          errorMessage = 'Unable to connect to the server. Please check your internet connection.';
+        } else if (errorMessage.contains('500')) {
+          errorTitle = 'Server Error';
+          errorMessage = 'Something went wrong on our server. Please try again later.';
+        } else {
+          errorMessage = 'An unexpected error occurred. Please try again.';
+        }
+        _showErrorDialog(errorTitle, errorMessage);
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -95,7 +119,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               children: [
                 const SizedBox(height: 60),
-                // Logo (large, no circle)
+                // Logo
                 Image.asset(
                   'assets/images/logo.png',
                   width: 120,

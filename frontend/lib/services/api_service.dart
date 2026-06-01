@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/charity.dart';
@@ -21,10 +22,10 @@ class ApiService {
     return double.tryParse(str) != null;
   }
 
+  // ✅ IMPROVED _request method with timeout and better error handling
   Future<dynamic> _request(String endpoint,
       {Map<String, dynamic>? body, String method = 'GET'}) async {
     final url = Uri.parse('${Constants.baseUrl}$endpoint');
-
     final headers = {'Content-Type': 'application/json'};
 
     if (endpoint.startsWith('/admin')) {
@@ -35,22 +36,28 @@ class ApiService {
     }
 
     http.Response response;
-    if (method == 'POST') {
-      response = await http.post(
-        url,
-        headers: headers,
-        body: json.encode(body),
-      );
-    } else if (method == 'PUT') {
-      response = await http.put(
-        url,
-        headers: headers,
-        body: json.encode(body),
-      );
-    } else if (method == 'DELETE') {
-      response = await http.delete(url, headers: headers);
-    } else {
-      response = await http.get(url, headers: headers);
+    try {
+      if (method == 'POST') {
+        response = await http
+            .post(url, headers: headers, body: json.encode(body))
+            .timeout(const Duration(seconds: 10));
+      } else if (method == 'PUT') {
+        response = await http
+            .put(url, headers: headers, body: json.encode(body))
+            .timeout(const Duration(seconds: 10));
+      } else if (method == 'DELETE') {
+        response = await http
+            .delete(url, headers: headers)
+            .timeout(const Duration(seconds: 10));
+      } else {
+        response = await http
+            .get(url, headers: headers)
+            .timeout(const Duration(seconds: 10));
+      }
+    } on TimeoutException {
+      throw Exception('Connection timeout. Please check your internet.');
+    } catch (e) {
+      throw Exception('Network error: ${e.toString()}');
     }
 
     if (response.statusCode == 200 || response.statusCode == 201) {
@@ -119,7 +126,6 @@ class ApiService {
   }
 
   // ---------- Donations ----------
-  // ✅ UPDATED: added paymentMethod parameter (default 'stripe')
   Future<bool> donate(int userId, int charityId, double amount,
       {bool isAnonymous = false, String paymentMethod = 'stripe'}) async {
     final data = await _request('/donate', method: 'POST', body: {

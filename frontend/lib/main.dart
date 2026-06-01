@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_stripe/flutter_stripe.dart';        // ✅ added for Stripe
+import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:provider/provider.dart';
 import 'providers/donation_provider.dart';
 import 'screens/splash_screen.dart';
@@ -11,11 +11,11 @@ import 'screens/profile_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/admin/admin_dashboard.dart';
 import 'utils/theme.dart';
+import 'widgets/connectivity_wrapper.dart';
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();              // ✅ required for Stripe
-  // Replace with your actual Stripe publishable key (test mode)
-  Stripe.publishableKey = 'pk_test_51TczXiH83UTQphjbIlpbxz52r1iKmFCTJuLUyOOvA5HV3Ko3HPWN8MHz5VuGEQAnpgvXJ1CH7AO3wRriOZEIsZKl001zGnJ7Cj'; // ✅ add your key here
+  WidgetsFlutterBinding.ensureInitialized();
+  Stripe.publishableKey = 'pk_test_51TczXiH83UTQphjbIlpbxz52r1iKmFCTJuLUyOOvA5HV3Ko3HPWN8MHz5VuGEQAnpgvXJ1CH7AO3wRriOZEIsZKl001zGnJ7Cj';
   runApp(
     ChangeNotifierProvider(
       create: (_) => DonationProvider(),
@@ -48,32 +48,17 @@ class ZariyaApp extends StatelessWidget {
           transitionDuration: const Duration(milliseconds: 300),
         );
       },
+      // ✅ ConnectivityWrapper INSIDE builder (avoids Directionality error)
       builder: (context, child) {
-        ErrorWidget.builder = (FlutterErrorDetails details) {
-          return Scaffold(
-            body: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline, size: 60, color: Colors.red),
-                  const SizedBox(height: 16),
-                  Text('Something went wrong:\n${details.exceptionAsString()}'),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pushReplacementNamed(context, '/home'),
-                    child: const Text('Restart'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        };
-        return child!;
+        return ConnectivityWrapper(
+          child: child!,
+        );
       },
     );
   }
 }
 
+// ✅ MainNavigator with animated bottom navigation icons
 class MainNavigator extends StatefulWidget {
   const MainNavigator({super.key});
 
@@ -81,13 +66,25 @@ class MainNavigator extends StatefulWidget {
   State<MainNavigator> createState() => _MainNavigatorState();
 }
 
-class _MainNavigatorState extends State<MainNavigator> {
+class _MainNavigatorState extends State<MainNavigator> with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
+  late AnimationController _animationController;
+  late List<Animation<double>> _scaleAnimations;
+
   late List<Widget> _screens;
 
   @override
   void initState() {
     super.initState();
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 150),
+    );
+    _scaleAnimations = List.generate(5, (index) =>
+      Tween<double>(begin: 1.0, end: 1.2).animate(
+        CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+      ),
+    );
     _buildScreens();
   }
 
@@ -103,6 +100,21 @@ class _MainNavigatorState extends State<MainNavigator> {
     ];
   }
 
+  void _onTap(int index) {
+    _animationController.forward().then((_) {
+      _animationController.reverse();
+      setState(() {
+        _selectedIndex = index;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final refreshTrigger = Provider.of<DonationProvider>(context).refreshTrigger;
@@ -111,16 +123,22 @@ class _MainNavigatorState extends State<MainNavigator> {
     return Scaffold(
       body: _screens[_selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
         currentIndex: _selectedIndex,
-        onTap: (index) => setState(() => _selectedIndex = index),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(Icons.category), label: 'Category'),
-          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'History'),
-          BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Search'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
-        ],
+        onTap: _onTap,      // ✅ animated tap handler
+        type: BottomNavigationBarType.fixed,
+        selectedItemColor: Colors.green,
+        unselectedItemColor: Colors.grey,
+        items: List.generate(5, (index) {
+          final icons = [Icons.home, Icons.category, Icons.history, Icons.search, Icons.person];
+          final labels = ['Home', 'Category', 'History', 'Search', 'Profile'];
+          return BottomNavigationBarItem(
+            icon: ScaleTransition(
+              scale: _scaleAnimations[index],
+              child: Icon(icons[index]),
+            ),
+            label: labels[index],
+          );
+        }),
       ),
     );
   }

@@ -69,3 +69,16 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 }
+class FadeInWidget extends StatelessWidget {
+  final Widget child;
+  const FadeInWidget({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 400),
+      builder: (_, value, __) => Opacity(opacity: value, child: child),
+    );
+  }
+}

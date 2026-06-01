@@ -2,6 +2,22 @@ import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../utils/theme.dart';
 import '../../utils/error_utils.dart';
+import '../../widgets/gradient_scaffold.dart'; // provides GradientScaffold
+
+// Define FadeInWidget locally (or move to a shared file)
+class FadeInWidget extends StatelessWidget {
+  final Widget child;
+  const FadeInWidget({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 400),
+      builder: (_, value, __) => Opacity(opacity: value, child: child),
+    );
+  }
+}
 
 class NGOManagementScreen extends StatefulWidget {
   const NGOManagementScreen({super.key});
@@ -25,7 +41,7 @@ class _NGOManagementScreenState extends State<NGOManagementScreen> {
     setState(() => _loading = true);
     try {
       final data = await _api.getAllNGOsAdmin();
-      setState(() => _ngos = data);
+      if (mounted) setState(() => _ngos = data);
     } catch (e) {
       if (mounted) showErrorDialog(context, e.toString());
     } finally {
@@ -84,7 +100,8 @@ class _NGOManagementScreenState extends State<NGOManagementScreen> {
                 };
                 bool success;
                 if (isEditing) {
-                  success = await _api.updateNGO(ngo['charity_id'], data);
+                  // Remove unnecessary '!', use a null‑aware approach
+                  success = await _api.updateNGO(ngo?['charity_id'], data);
                 } else {
                   success = await _api.createNGO(data);
                 }
@@ -127,9 +144,14 @@ class _NGOManagementScreenState extends State<NGOManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Manage NGOs'), backgroundColor: AppTheme.primaryGreen),
-      body: _loading
+    return GradientScaffold(
+      appBar: AppBar(
+        title: const Text('Manage NGOs'),
+        backgroundColor: AppTheme.primaryGreen,
+        foregroundColor: Colors.white,
+      ),
+      body: FadeInWidget(
+        child: _loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _loadNGOs,
@@ -155,6 +177,7 @@ class _NGOManagementScreenState extends State<NGOManagementScreen> {
                 },
               ),
             ),
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _addOrEditNGO(),
         backgroundColor: AppTheme.primaryGreen,

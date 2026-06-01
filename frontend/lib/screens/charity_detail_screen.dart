@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/charity.dart';
 import '../services/api_service.dart';
-import '../services/stripe_payment_service.dart';   // ✅ added for real Stripe
+import '../services/stripe_payment_service.dart';
 import '../utils/theme.dart';
+import '../widgets/gradient_scaffold.dart'; // provides GradientScaffold & FadeInWidget
 import 'login_screen.dart';
 
 class CharityDetailScreen extends StatefulWidget {
@@ -28,9 +29,6 @@ class _CharityDetailScreenState extends State<CharityDetailScreen> {
   bool _isAnonymous = false;
   bool _isProcessingPayment = false;
 
-  // ----------------------------------------------
-  // Payment method dialog
-  // ----------------------------------------------
   void _showPaymentMethodDialog() {
     showDialog(
       context: context,
@@ -85,9 +83,6 @@ class _CharityDetailScreenState extends State<CharityDetailScreen> {
     );
   }
 
-  // ----------------------------------------------
-  // Process donation with the chosen payment method (UPDATED with context)
-  // ----------------------------------------------
   Future<void> _processDonation(String paymentMethod) async {
     if (widget.userId == null) {
       _showLoginDialog();
@@ -99,20 +94,18 @@ class _CharityDetailScreenState extends State<CharityDetailScreen> {
       bool success = false;
 
       if (paymentMethod == 'stripe') {
-        // ✅ Real Stripe payment flow – context passed to service
         success = await StripePaymentService.processDonation(
           amount: _amount,
           userId: widget.userId!,
           charityId: widget.charity.charityId,
           isAnonymous: _isAnonymous,
-          context: context,  // 👈 context passed here
+          context: context,
         );
       } else if (paymentMethod == 'jazzcash' || paymentMethod == 'easypaisa') {
         _showUnavailableDialog(paymentMethod == 'jazzcash' ? 'JazzCash' : 'EasyPaisa');
         setState(() => _isProcessingPayment = false);
         return;
       } else {
-        // Fallback to direct API call (should not happen with current options)
         success = await _api.donate(
           widget.userId!,
           widget.charity.charityId,
@@ -124,8 +117,8 @@ class _CharityDetailScreenState extends State<CharityDetailScreen> {
 
       if (success && mounted) {
         _showSuccessDialog();
-        widget.onDonateSuccess(); // refresh parent screen
-        Navigator.pop(context);   // close detail screen
+        widget.onDonateSuccess();
+        Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
@@ -180,13 +173,10 @@ class _CharityDetailScreenState extends State<CharityDetailScreen> {
     );
   }
 
-  // ----------------------------------------------
-  // Build method
-  // ----------------------------------------------
   @override
   Widget build(BuildContext context) {
     final format = NumberFormat.currency(symbol: 'PKR ', decimalDigits: 0);
-    return Scaffold(
+    return GradientScaffold(
       appBar: AppBar(
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
@@ -196,101 +186,100 @@ class _CharityDetailScreenState extends State<CharityDetailScreen> {
         backgroundColor: AppTheme.white,
         foregroundColor: AppTheme.black,
       ),
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Hero(
-                    tag: 'ngo_${widget.charity.charityId}',
-                    child: Text(widget.charity.imageEmoji, style: const TextStyle(fontSize: 48)),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      widget.charity.name,
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+      body: FadeInWidget(
+        child: Stack(
+          children: [
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Hero(
+                      tag: 'ngo_${widget.charity.charityId}',
+                      child: Text(widget.charity.imageEmoji, style: const TextStyle(fontSize: 48)),
                     ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Text(
+                        widget.charity.name,
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  Text(widget.charity.description ?? 'No description available'),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    const Icon(Icons.location_on, size: 16),
+                    const SizedBox(width: 4),
+                    Text(widget.charity.location ?? 'Location not specified'),
+                  ]),
+                  const SizedBox(height: 16),
+                  LinearProgressIndicator(value: widget.charity.progress.clamp(0.0, 1.0)),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Raised: ${format.format(widget.charity.totalRaised)}'),
+                      Text('Goal: ${format.format(widget.charity.goalAmount)}'),
+                    ],
                   ),
-                ]),
-                const SizedBox(height: 12),
-                Text(widget.charity.description ?? 'No description available'),
-                const SizedBox(height: 12),
-                Row(children: [
-                  const Icon(Icons.location_on, size: 16),
-                  const SizedBox(width: 4),
-                  Text(widget.charity.location ?? 'Location not specified'),
-                ]),
-                const SizedBox(height: 16),
-                LinearProgressIndicator(value: widget.charity.progress.clamp(0.0, 1.0)),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Raised: ${format.format(widget.charity.totalRaised)}'),
-                    Text('Goal: ${format.format(widget.charity.goalAmount)}'),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryGreen.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryGreen.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text('💡 ${widget.charity.impactDescription ?? 'Help make a difference'}'),
                   ),
-                  child: Text('💡 ${widget.charity.impactDescription ?? 'Help make a difference'}'),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Donation Amount',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 12,
-                  children: [500, 1000, 2500, 5000].map((a) {
-                    return ChoiceChip(
-                      label: Text('PKR $a'),
-                      selected: _amount == a,
-                      onSelected: (_) => setState(() => _amount = a.toDouble()),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  decoration: const InputDecoration(labelText: 'Custom amount (PKR)'),
-                  keyboardType: TextInputType.number,
-                  onChanged: (v) => setState(() => _amount = double.tryParse(v) ?? 0),
-                ),
-                const SizedBox(height: 16),
-                SwitchListTile(
-                  title: const Text('Donate anonymously'),
-                  value: _isAnonymous,
-                  onChanged: (v) => setState(() => _isAnonymous = v),
-                ),
-                const SizedBox(height: 32),
-                ElevatedButton(
-                  onPressed: _isProcessingPayment ? null : _showPaymentMethodDialog,
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 50),
-                    backgroundColor: AppTheme.primaryGreen,
+                  const SizedBox(height: 24),
+                  const Text('Donation Amount', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 12,
+                    children: [1, 3, 5, 10].map((a) {
+                      return ChoiceChip(
+                        label: Text('US $a'),
+                        selected: _amount == a,
+                        onSelected: (_) => setState(() => _amount = a.toDouble()),
+                      );
+                    }).toList(),
                   ),
-                  child: _isProcessingPayment
-                      ? const CircularProgressIndicator()
-                      : Text('Donate PKR ${_amount.toStringAsFixed(0)}'),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  TextField(
+                    decoration: const InputDecoration(labelText: 'Custom amount (US)'),
+                    keyboardType: TextInputType.number,
+                    onChanged: (v) => setState(() => _amount = double.tryParse(v) ?? 0),
+                  ),
+                  const SizedBox(height: 16),
+                  SwitchListTile(
+                    title: const Text('Donate anonymously'),
+                    value: _isAnonymous,
+                    onChanged: (v) => setState(() => _isAnonymous = v),
+                  ),
+                  const SizedBox(height: 32),
+                  ElevatedButton(
+                    onPressed: _isProcessingPayment ? null : _showPaymentMethodDialog,
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                      backgroundColor: AppTheme.primaryGreen,
+                    ),
+                    child: _isProcessingPayment
+                        ? const CircularProgressIndicator()
+                        : Text('Donate US ${_amount.toStringAsFixed(0)}'),
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (_isProcessingPayment)
-            Container(
-              color: Colors.black54,
-              child: const Center(child: CircularProgressIndicator()),
-            ),
-        ],
+            if (_isProcessingPayment)
+              Container(
+                color: Colors.black54,
+                child: const Center(child: CircularProgressIndicator()),
+              ),
+          ],
+        ),
       ),
     );
   }

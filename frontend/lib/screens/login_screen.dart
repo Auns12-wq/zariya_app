@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../utils/theme.dart';
+import '../widgets/gradient_scaffold.dart'; // provides FadeInWidget (if needed)
 import 'main_screen.dart';
 import 'register_screen.dart';
 import 'admin/admin_dashboard.dart';
@@ -31,6 +32,23 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  // ✅ User-friendly error dialog
+  void _showErrorDialog(String title, String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
@@ -51,13 +69,24 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
-        );
+        String errorMessage = e.toString();
+        String errorTitle = 'Login Failed';
+
+        // ✅ Intelligently parse error
+        if (errorMessage.contains('401') || errorMessage.toLowerCase().contains('invalid credentials')) {
+          errorTitle = 'Invalid Credentials';
+          errorMessage = 'The email or password you entered is incorrect.\n\nPlease check your credentials and try again.';
+        } else if (errorMessage.contains('Network error') || errorMessage.toLowerCase().contains('timeout')) {
+          errorTitle = 'Network Error';
+          errorMessage = 'Unable to connect to the server. Please check your internet connection.';
+        } else if (errorMessage.contains('500')) {
+          errorTitle = 'Server Error';
+          errorMessage = 'Something went wrong on our server. Please try again later.';
+        } else {
+          errorMessage = 'An unexpected error occurred. Please try again.';
+        }
+
+        _showErrorDialog(errorTitle, errorMessage);
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -84,7 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               children: [
                 const SizedBox(height: 80),
-                // Logo (larger, no white circle)
+                // Logo
                 Image.asset(
                   'assets/images/logo.png',
                   width: 120,

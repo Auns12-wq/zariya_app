@@ -2,6 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../services/api_service.dart';
 import '../../utils/theme.dart';
+import '../../widgets/gradient_scaffold.dart';
+
+// Define the FadeInWidget locally (or import if you have it elsewhere)
+class FadeInWidget extends StatelessWidget {
+  final Widget child;
+  const FadeInWidget({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 400),
+      builder: (_, value, __) => Opacity(opacity: value, child: child),
+    );
+  }
+}
 
 class DonationsListScreen extends StatefulWidget {
   const DonationsListScreen({super.key});
@@ -16,7 +32,6 @@ class _DonationsListScreenState extends State<DonationsListScreen> {
   bool _loading = true;
   String? _error;
 
-  // Safe conversion (handles String, int, double, null)
   double _toDouble(dynamic value) {
     if (value == null) return 0.0;
     if (value is double) return value;
@@ -67,34 +82,38 @@ class _DonationsListScreenState extends State<DonationsListScreen> {
     }
     if (_donations.isEmpty) return const Center(child: Text('No donations yet.'));
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('All Donations'), backgroundColor: AppTheme.primaryGreen),
-      body: RefreshIndicator(
-        onRefresh: _loadDonations,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.vertical,
+    return GradientScaffold(
+      appBar: AppBar(
+        title: const Text('All Donations'),
+        backgroundColor: AppTheme.primaryGreen,
+        foregroundColor: Colors.white,
+      ),
+      body: FadeInWidget(
+        child: RefreshIndicator(
+          onRefresh: _loadDonations,
           child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              columnSpacing: 16,
-              // ✅ Updated columns: added Payment Method
-              columns: const [
-                DataColumn(label: Text('User')),
-                DataColumn(label: Text('NGO')),
-                DataColumn(label: Text('Amount')),
-                DataColumn(label: Text('Payment Method')), // new column
-                DataColumn(label: Text('Date')),
-              ],
-              rows: _donations.map((d) {
-                return DataRow(cells: [
-                  DataCell(Text(d['user_name'] ?? 'Anonymous')),
-                  DataCell(Text(d['charity_name'])),
-                  DataCell(Text(format.format(_toDouble(d['amount'])))),
-                  // ✅ New cell: payment method (default 'stripe')
-                  DataCell(Text(d['payment_method'] ?? 'stripe')),
-                  DataCell(Text(DateFormat.yMMMd().add_jm().format(DateTime.parse(d['donation_date'])))),
-                ]);
-              }).toList(),
+            scrollDirection: Axis.vertical,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columnSpacing: 16,
+                columns: const [
+                  DataColumn(label: Text('User')),
+                  DataColumn(label: Text('NGO')),
+                  DataColumn(label: Text('Amount')),
+                  DataColumn(label: Text('Payment Method')),
+                  DataColumn(label: Text('Date')),
+                ],
+                rows: _donations.map((d) {
+                  return DataRow(cells: [
+                    DataCell(Text(d['user_name'] ?? 'Anonymous')),
+                    DataCell(Text(d['charity_name'])),
+                    DataCell(Text(format.format(_toDouble(d['amount'])))),
+                    DataCell(Text(d['payment_method'] ?? 'stripe')),
+                    DataCell(Text(DateFormat.yMMMd().add_jm().format(DateTime.parse(d['donation_date'])))),
+                  ]);
+                }).toList(),
+              ),
             ),
           ),
         ),
